@@ -7,10 +7,117 @@ datasource db {
   provider = "postgresql"
 }
 
+enum Role {
+  CITIZEN
+  OFFICER
+  ADMIN
+}
+
+enum ProblemType {
+  POTHOLE
+  SEWER_BLOCK
+  GARBAGE
+  STREETLIGHT_BROKEN
+  ROAD_CRACK
+  WATERLOGGING
+  OTHER
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ReportStatus {
+  PENDING
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+model Zone {
+  id       String @id @default(uuid())
+  name     String
+  district String
+  wards    Ward[]
+}
+
+model Ward {
+  id        String   @id @default(uuid())
+  name      String
+  zoneId    String
+  zone      Zone     @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  boundary  Json?
+  officerId String? @unique
+  officer   User?   @relation("WardOfficer", fields: [officerId], references: [id], onDelete: SetNull)
+  reports   Report[]
+}
+
 model User {
-    id        String   @id @default(uuid())
-    email     String   @unique
-    name      String?
-    createdAt DateTime @default(now())
-    updatedAt DateTime @updatedAt
+  id           String    @id @default(uuid())
+  email        String?   @unique
+  phone        String    @unique
+  passwordHash String
+  name         String
+  role         Role      @default(CITIZEN)
+  fcmToken     String?
+  avatarUrl    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  reports         Report[]      @relation("ReportAuthor")
+  assignedReports Report[]      @relation("AssignedReports")
+  comments        Comment[]
+  notifications   Notification[]
+  wardAsOfficer   Ward?         @relation("WardOfficer")
+}
+
+model Report {
+  id              String       @id @default(uuid())
+  userId          String
+  user            User         @relation("ReportAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  wardId          String?
+  ward            Ward?        @relation(fields: [wardId], references: [id], onDelete: SetNull)
+  latitude        Float
+  longitude       Float
+  address         String?
+  problemType     ProblemType
+  severity        Severity
+  status          ReportStatus @default(PENDING)
+  description     String?
+  imageUrl        String
+  imageUrlAfter   String?
+  aiConfidence    Float?
+  aiSuggestedType String?
+  assignedToId    String?
+  assignedTo      User?        @relation("AssignedReports", fields: [assignedToId], references: [id], onDelete: SetNull)
+  resolvedAt      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  comments Comment[]
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  reportId  String
+  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  data      Json?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
 }
